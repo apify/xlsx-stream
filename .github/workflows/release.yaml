@@ -9,11 +9,22 @@ on:
 permissions:
   contents: read
 
+# Never run two releases at once, and never cancel one midway.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
+  lint_and_test:
+    name: Lint and test
+    uses: ./.github/workflows/check.yaml
+
   # Keeps a release PR open (version bump + changelog based on conventional commits).
   # Merging that PR creates the GitHub release and tag, and `release_created` becomes true.
   release_please:
     name: Release Please
+    # Only tag/release after tests pass, so a failing build never leaves a tag without an npm publish.
+    needs: lint_and_test
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -30,10 +41,6 @@ jobs:
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
-
-  lint_and_test:
-    name: Lint and test
-    uses: ./.github/workflows/check.yaml
 
   deploy:
     name: Publish to NPM
