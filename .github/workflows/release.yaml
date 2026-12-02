@@ -1,34 +1,62 @@
 name: Check & Release
 
 on:
-  # Push to master will deploy a beta version
+  # Push to master releases a beta version. Merging the release-please PR creates a latest release.
   push:
     branches:
       - master
-  # A release via GitHub releases will deploy a latest version
-  release:
-    types: [published]
 
 permissions:
   contents: read
+
+# Never run two releases at once, and never cancel one midway.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   lint_and_test:
     name: Lint and test
     uses: ./.github/workflows/check.yaml
 
-  deploy:
-    name: Publish to NPM
-    needs: [lint_and_test]
+  # Keeps a release PR open (version bump + changelog based on conventional commits).
+  # Merging that PR creates the GitHub release and tag, and `release_created` becomes true.
+  release_please:
+    name: Release Please
+    # Only tag/release after tests pass, so a failing build never leaves a tag without an npm publish.
+    needs: lint_and_test
     runs-on: ubuntu-24.04
-    # Necessary permissions for publishing to NPM with OIDC and pushing the beta tag
     permissions:
       contents: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      # JSON of the release PR that was created/updated by this run (empty if there is none or it was just merged)
+      pr: ${{ steps.release.outputs.pr }}
+    steps:
+      - name: Run release-please
+        id: release
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  deploy:
+    name: Publish to NPM
+    needs: [lint_and_test, release_please]
+    runs-on: ubuntu-24.04
+    # Necessary permissions for publishing to NPM with OIDC
+    permissions:
+      contents: read
       id-token: write
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          # Publish exactly what was released; on a plain push this is the pushed commit.
+          ref: ${{ needs.release_please.outputs.release_created == 'true' && needs.release_please.outputs.tag_name || github.sha }}
 
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -41,23 +69,20 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # Determine if this is a beta or latest release
-      - name: Get release tag
-        id: get_release_tag
-        run: echo "release_tag=$(if [ ${{ github.event_name }} = release ]; then echo latest; else echo beta; fi)" >> $GITHUB_OUTPUT
+      # Release PR merged: publish the released version.
+      - name: Publish latest to NPM
+        if: needs.release_please.outputs.release_created == 'true'
+        run: npm publish --tag latest
 
-      # Check version consistency and increment pre-release version number for beta only.
-      - name: Bump pre-release version
-        if: steps.get_release_tag.outputs.release_tag == 'beta'
-        run: node ./.github/scripts/before-beta-release.cjs
-
-      - name: Publish to NPM
-        run: npm publish --tag ${{ steps.get_release_tag.outputs.release_tag }}
-
-      # Latest version is tagged by the release process so we only tag beta here.
-      - name: Tag version
-        if: steps.get_release_tag.outputs.release_tag == 'beta'
+      # Any other push to master: publish a unique beta of the version that release-please is about to release
+      # (read from the release PR branch, e.g. 1.5.0-beta.42.1). Without a release PR there is nothing to release.
+      - name: Publish beta to NPM
+        if: needs.release_please.outputs.release_created != 'true' && needs.release_please.outputs.pr != ''
+        env:
+          RELEASE_PR_BRANCH: ${{ fromJSON(needs.release_please.outputs.pr).headBranchName }}
         run: |
-          git_tag=v`node -p "require('./package.json').version"`
-          git tag $git_tag
-          git push origin $git_tag
+          # Fails the job if the branch can't be fetched, so a wrong branch name is never silently ignored.
+          git fetch origin "$RELEASE_PR_BRANCH"
+          next=$(git show FETCH_HEAD:package.json | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).version")
+          npm version "$next-beta.${{ github.run_number }}.${{ github.run_attempt }}" --no-git-tag-version
+          npm publish --tag beta
