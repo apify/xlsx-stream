@@ -41,25 +41,25 @@
     },
     "type": "commonjs",
     "dependencies": {
-        "archiver": "^5.3.0",
-        "tslib": "^2.6.3"
+        "archiver": "^5.3.2",
+        "tslib": "^2.9.1"
     },
     "devDependencies": {
-        "@apify/tsconfig": "^0.1.0",
-        "@types/node": "^18.15.3",
-        "chai": "^4.1.2",
-        "eslint": "^8.0.0",
+        "@apify/tsconfig": "^0.1.2",
+        "@types/node": "^18.19.130",
+        "chai": "^4.5.0",
+        "eslint": "^8.57.1",
         "eslint-config-airbnb-base": "^15.0.0",
         "eslint-plugin-import": "^2.32.0",
-        "eslint-plugin-mocha": "^10.0.0",
-        "eslint-plugin-promise": "^7.2.1",
-        "glob": "^7.2.0",
+        "eslint-plugin-mocha": "^10.5.0",
+        "eslint-plugin-promise": "^7.3.0",
+        "glob": "^7.2.3",
         "mocha": "^12.0.3",
         "rimraf": "^3.0.2",
-        "sinon": "^4.0.1",
+        "sinon": "^4.5.0",
         "sinon-stub-promise": "^4.0.0",
         "tsx": "^4.23.15",
-        "typescript": "^5.4.5",
-        "unzipper": "^0.10.11"
+        "typescript": "^5.9.3",
+        "unzipper": "^0.10.14"
     }
 }
