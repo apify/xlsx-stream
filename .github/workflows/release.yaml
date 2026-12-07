@@ -79,7 +79,7 @@ jobs:
       - name: Publish beta to NPM
         if: needs.release_please.outputs.release_created != 'true' && needs.release_please.outputs.pr != ''
         env:
-          RELEASE_PR_BRANCH: ${{ fromJSON(needs.release_please.outputs.pr).headBranchName }}
+          RELEASE_PR_BRANCH: ${{ fromJSON(needs.release_please.outputs.pr || '{}').headBranchName }}
         run: |
           # Fails the job if the branch can't be fetched, so a wrong branch name is never silently ignored.
           git fetch origin "$RELEASE_PR_BRANCH"
