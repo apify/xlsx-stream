@@ -1,3 +1,5 @@
+# Changelog
+
 1.0.4 / 2026-05-07
 - Fix handling of backpressure in streams to prevent unlimited data buffering
 
