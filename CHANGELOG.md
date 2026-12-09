@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.5](https://github.com/apify/xlsx-stream/compare/v1.0.4...v1.0.5) (2026-12-09)
+
+
+### Bug Fixes
+
+* **ci:** don't fail release workflow when release-please opens no PR ([#40](https://github.com/apify/xlsx-stream/issues/40)) ([19a2dc6](https://github.com/apify/xlsx-stream/commit/19a2dc620450c6e8a2ac0232ee74c96ccd596283))
+
+## Changelog
+
 1.0.4 / 2026-05-07
 - Fix handling of backpressure in streams to prevent unlimited data buffering
 
